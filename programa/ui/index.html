@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="clave" content="{{CLAVE}}">
+  <title>Control PS4</title>
+  <link rel="icon" href="icono.ico">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <section class="escena" aria-label="Control en vivo">
+      <svg id="mando" class="apagado" viewBox="0 0 640 420" role="img" aria-label="Dibujo del control. Se ilumina lo que pulsas.">
+        <defs>
+          <linearGradient id="cuerpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4657"/><stop offset="1" stop-color="#222a36"/></linearGradient>
+          <radialGradient id="palanca" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#5c6a7e"/><stop offset="1" stop-color="#364152"/></radialGradient>
+          <filter id="brillo" x="-60%" y="-900%" width="220%" height="1900%"><feGaussianBlur stdDeviation="16"/></filter>
+        </defs>
+        <g class="gatillo">
+          <rect class="pozo" x="104" y="22" width="82" height="42" rx="12"/><rect id="l2" class="nivel" x="104" y="22" width="82" height="42" rx="12"/>
+          <rect class="pozo" x="454" y="22" width="82" height="42" rx="12"/><rect id="r2" class="nivel" x="454" y="22" width="82" height="42" rx="12"/>
+          <text x="145" y="48">L2</text><text x="495" y="48">R2</text>
+        </g>
+        <rect class="b" data-b="l1" x="98" y="72" width="94" height="26" rx="11"/>
+        <rect class="b" data-b="r1" x="448" y="72" width="94" height="26" rx="11"/>
+        <rect class="luz halo" x="262" y="88" width="116" height="14" rx="7" filter="url(#brillo)"/>
+        <path class="carcasa" d="M150 102H490C540 102 566 130 578 180L612 332C622 382 590 408 556 402C524 396 508 354 478 328H162C132 354 116 396 84 402C50 408 18 382 28 332L62 180C74 130 100 102 150 102Z"/>
+        <rect class="luz" x="262" y="95" width="116" height="6" rx="3"/>
+        <rect class="b panel" data-b="touchpad" x="222" y="108" width="196" height="104" rx="12"/>
+        <g id="toques"><circle r="9"/><circle r="9"/></g>
+        <rect class="b" data-b="share" x="197" y="120" width="11" height="26" rx="5.5"/>
+        <rect class="b" data-b="options" x="432" y="120" width="11" height="26" rx="5.5"/>
+        <path class="b" data-b="up" d="M130 146h24v22l-12 12-12-12z"/>
+        <path class="b" data-b="down" d="M130 238h24v-22l-12-12-12 12z"/>
+        <path class="b" data-b="left" d="M96 180v24h22l12-12-12-12z"/>
+        <path class="b" data-b="right" d="M188 180v24h-22l-12-12 12-12z"/>
+        <g class="cara">
+          <g class="b triangulo" data-b="triangle"><circle cx="498" cy="154" r="20"/><path d="M498 144l9 15h-18z"/></g>
+          <g class="b circulo" data-b="circle"><circle cx="537" cy="192" r="20"/><circle cx="537" cy="192" r="8.5"/></g>
+          <g class="b equis" data-b="cross"><circle cx="498" cy="230" r="20"/><path d="M491 223l14 14m0-14l-14 14"/></g>
+          <g class="b cuadrado" data-b="square"><circle cx="459" cy="192" r="20"/><path d="M451.5 184.500h15v15h-15z"/></g>
+        </g>
+        <circle class="pozo" cx="232" cy="270" r="42"/><circle class="b palanca" data-b="l3" id="pi" cx="232" cy="270" r="29"/>
+        <circle class="pozo" cx="408" cy="270" r="42"/><circle class="b palanca" data-b="r3" id="pd" cx="408" cy="270" r="29"/>
+        <circle class="b" data-b="ps" cx="320" cy="270" r="14"/>
+      </svg>
+
+      <div class="accion">
+        <div>
+          <h1 id="titulo" role="status">Iniciando</h1>
+          <p id="detalle"></p>
+        </div>
+        <button id="activar" type="button" aria-pressed="false">Activar para jugar</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <aside>
+      <ul id="estado" aria-label="Estado">
+        <li id="e-control"><span class="punto"></span><div><strong>Tu control</strong><span></span></div></li>
+        <li id="e-juego"><span class="punto"></span><div><strong>Control para el juego</strong><span></span></div></li>
+        <li id="e-steam"><span class="punto"></span><div><strong>Steam</strong><span></span></div></li>
+      </ul>
+
+      <details id="ayuda">
+        <summary>Mi control no aparece</summary>
+        <ol>
+          <li>Pulsa el botón <strong>PS</strong> y espera 5 segundos.</li>
+          <li>Si sigue sin aparecer, abre <strong>Configuración &gt; Bluetooth y dispositivos</strong> y quita <strong>Wireless Controller</strong>.</li>
+          <li>Mantén <strong>Share</strong> y <strong>PS</strong> hasta que la luz parpadee rápido.</li>
+          <li>Elige <strong>Agregar dispositivo &gt; Bluetooth &gt; Wireless Controller</strong>.</li>
+        </ol>
+      </details>
+
+      <details id="xbox">
+        <summary>Un juego lo muestra como Xbox</summary>
+        <p>Steam convierte tu control en uno de Xbox. Para evitarlo en un juego:</p>
+        <ol>
+          <li>Cierra el juego.</li>
+          <li>En la biblioteca de Steam, haz clic derecho en el juego y abre <strong>Propiedades &gt; Controlador</strong>.</li>
+          <li>Elige <strong>Desactivar Steam Input</strong>.</li>
+          <li>Con el modo juego activado aquí, abre el juego otra vez.</li>
+        </ol>
+        <p>Para todos los juegos, desactiva Steam Input para controles de PlayStation en <strong>Parámetros &gt; Controlador</strong>.</p>
+        <p>Si un juego deja de reconocer el control, solo acepta Xbox: vuelve a activar Steam Input en ese juego.</p>
+        <p>Algunos juegos, como Overwatch, aceptan el control de PS4 pero dibujan A, B, X, Y. Eso lo decide el juego.</p>
+      </details>
+
+      <fieldset id="ajustes">
+        <legend>Ajustes del control</legend>
+        <div class="fila"><span id="t-vibrar">Probar vibración</span>
+          <span class="grupo" role="group" aria-labelledby="t-vibrar"><button type="button" data-vibrar="0">Suave</button><button type="button" data-vibrar="1">Fuerte</button></span></div>
+        <label class="fila">Color de la luz <input id="color" type="color" value="#2f6bff"></label>
+      </fieldset>
+      <label class="fila auto"><span>Activar al abrir el programa</span><input id="auto" type="checkbox" role="switch"></label>
+      <p class="nota">El control para el juego es virtual. Cada juego decide si lo permite: lo usas bajo tu responsabilidad.</p>
+    </aside>
+  </main>
+</body>
+</html>

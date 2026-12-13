@@ -15,7 +15,20 @@ La prueba del camino 1 decide cuánto hay que programar. **Aún no se ha hecho.*
 
 DS4Windows (versión de schmaldeo) lee el control de PS4 y le presenta al juego un control de Xbox 360. Por eso aparecen los botones A, B, X, Y.
 
-La página `ds4-windows.com` ofrece otra app, **DS4Windows Nexus**. Es un proyecto pequeño y reciente. Su documentación dice que también puede crear un control de PS4 virtual. No hemos averiguado por qué falla en este equipo.
+La página `ds4-windows.com` ofrece otra app, **DS4Windows Nexus**. Es un proyecto pequeño y reciente. Su documentación dice que también puede crear un control de PS4 virtual.
+
+## Por qué no funcionaban en este equipo
+
+El Control inteligente de aplicaciones de Windows está activo y bloquea programas sin una firma de confianza. El registro de Windows muestra estos bloqueos:
+
+| Fecha | Archivo bloqueado |
+|---|---|
+| 9 de noviembre de 2026 | `DS4Windows.dll`, de DS4Windows Nexus |
+| 9 de diciembre de 2026 | `ds4windows-3.5-installer.exe` |
+
+La documentación de Nexus confirma que sus paquetes no están firmados.
+
+La protección también bloqueó nuestro primer intento de app en Rust. No se desactivó ni se intentó evitar.
 
 ## Estado de las piezas
 
@@ -46,7 +59,8 @@ Notas:
 | HidHide | No aparece instalado |
 | Steam | Abierto. Puede cambiar el control o duplicar los botones |
 | Fortnite | No aparece instalado en Epic Games Launcher |
-| Programación | Rust, Node y Visual Studio Build Tools instalados. No hay SDK de .NET |
+| Control inteligente de aplicaciones | Activo. Bloquea programas sin firma de confianza |
+| Programación | Node funciona. Rust está instalado, pero Windows bloquea lo que compila |
 
 ## Fortnite: qué sabemos y qué no
 
@@ -60,6 +74,40 @@ Notas:
 PCGamingWiki y la ayuda de Epic rechazaron la lectura automática (error 403). Lo citado de ellas viene del resumen del buscador.
 
 El camino directo es el de menor riesgo, porque no pone nada entre el control y el juego.
+
+## Resultado en Fortnite (12 de diciembre de 2026)
+
+**Por Bluetooth no funciona.** Fortnite ve el control y lo descarta. Su registro dice: `was connected but will not be processed because it does not have an explict device configuration`.
+
+Fortnite carga el complemento WinDualShock, que usa una biblioteca de Sony. En el foro de Epic, la cuenta `AxelR-EpicGames` explica que esa biblioteca acepta el DualShock 4 por USB o con el adaptador USB oficial de Sony, pero no por Bluetooth normal, y que Epic no puede cambiarlo.
+
+| Opción sin cable | Se ve como PS4 | Nota |
+|---|---|---|
+| Puente propio con ViGEmBus | Sí | Fortnite lo registró como `DualShock4` el 12 de diciembre a las 19:42 |
+| Adaptador USB inalámbrico oficial de Sony | Sí, según el foro | Sin control virtual. Hay que comprarlo |
+| Steam Input | No, se ve como Xbox | No cumple el objetivo |
+
+El puente es un programa de Python. Usa solo piezas firmadas que ya estaban instaladas: Python y ViGEmBus. No hace falta HidHide, porque Fortnite descarta el control real y no debería recibir botones dobles.
+
+Fuente: [foro de Epic sobre DualShock 4 por Bluetooth](https://forums.unrealengine.com/t/windows-pc-bluetooth-dualshock4/2744950).
+
+## Convivencia con Steam
+
+El registro de Steam muestra que abre el control en cuanto aparece. Con el puente activo vería dos: el real y el virtual. Por eso el programa intenta abrir el real en exclusiva y, si Steam llegó antes, lo comparte y avisa.
+
+En este equipo la exclusiva no se obtuvo, ni siquiera al activar con Steam cerrado: otro componente ya tenía abierto el control. No sabemos cuál. Con Steam abierto, su registro muestra los dos controles (`09cc` real y `05c4` virtual).
+
+Para Overwatch (2357570) el registro dice `uses xinput : true`: Steam entrega al juego un control de Xbox. Se evita desactivando Steam Input en ese juego. PCGamingWiki indica que Overwatch admite botones de PlayStation; una prueba de DotEsports dice que reconoce el control, pero muestra los de Xbox. Falta comprobarlo.
+
+Pruebas en Overwatch (12 de diciembre): el control responde y no hay botones dobles, pero se ven los dibujos de Xbox. Con Steam Input desactivado (`UseSteamControllerConfig` = 0) y el control real por cable USB siguen saliendo, así que lo más probable es que lo decida el juego. Durante la prueba por cable el control virtual seguía presente. La línea `uses xinput : true` aparece también con Steam Input desactivado: no sirve para saber si está activo.
+
+Si algún juego recibe botones dobles, la solución sería HidHide, un driver que oculta el control real. No está instalado.
+
+No se modifica la configuración de Steam. La lista `controller_blacklist` de `config.vdf` se descartó: no es oficial y hay usuarios que informan de que no siempre funciona.
+
+## Decisión: un solo programa
+
+La página de prueba con WebHID y Node se reemplazó por un programa en Python con ventana propia de Edge o Chrome. El instalador es un script y no un `.exe`, porque Windows bloquea los `.exe` sin firma de confianza.
 
 ## Prueba que decide el camino
 
@@ -77,20 +125,21 @@ El camino directo es el de menor riesgo, porque no pone nada entre el control y 
 
 ## Propuesta de app
 
-**Versión 1, sin drivers nuevos**
+**Versión 1, sin drivers nuevos (programada)**
 
-- Detecta el control por USB y Bluetooth.
-- Muestra en vivo botones, palancas, gatillos y batería.
+App web local para Edge o Chrome. Usa WebHID, la función del navegador que lee controles con permiso del usuario.
+
+- Muestra en vivo botones, palancas, gatillos, panel táctil y batería.
 - Prueba la vibración y cambia el color de la luz.
-- Diagnostica: avisa si Steam u otra app está tomando el control.
+- Indica si el navegador ve un control de PS4, uno de Xbox o ambos.
+
+Límites: una página web no puede ver qué programas están abiertos ni crear controles virtuales.
 
 **Versión 2, solo si la prueba lo pide**
 
-- Control de PS4 virtual. Primer prototipo con ViGEmBus, que ya está instalado; VIIPER como opción a largo plazo porque sigue activo.
-- HidHide para evitar el control doble.
-- Cambio simple de botones, uno por uno.
+- Control de PS4 virtual con ViGEmBus, que ya está instalado, o con VIIPER.
 
-**Tecnología:** Rust para leer el control y Tauri para la ventana. Las herramientas base ya están en el equipo y VIIPER publica una biblioteca para Rust.
+Se hizo como puente en Python, sin programa compilado propio. Solo si se quisiera un `.exe` haría falta firmarlo.
 
 **Fuera del proyecto:** macros, disparo automático, ayudas de puntería y cualquier técnica para ocultarse del antitrampas.
 

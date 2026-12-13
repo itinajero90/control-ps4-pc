@@ -1,0 +1,45 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "demo",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "test/demo.py",
+        "conectado"
+      ],
+      "port": 47850,
+      "url": "http://127.0.0.1:47850"
+    },
+    {
+      "name": "demo-steam",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "test/demo.py",
+        "steam"
+      ],
+      "port": 47850,
+      "url": "http://127.0.0.1:47850"
+    },
+    {
+      "name": "demo-apagado",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "test/demo.py",
+        "apagado"
+      ],
+      "port": 47850,
+      "url": "http://127.0.0.1:47850"
+    },
+    {
+      "name": "demo-atascado",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "test/demo.py",
+        "atascado"
+      ],
+      "port": 47850,
+      "url": "http://127.0.0.1:47850"
+    }
+  ]
+}
