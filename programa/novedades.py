@@ -7,7 +7,7 @@ import re
 import threading
 import urllib.request
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 REPO = "itinajero90/control-ps4-pc"
 CONSULTA = f"https://api.github.com/repos/{REPO}/releases/latest"
 PAGINA = f"https://github.com/{REPO}/releases/"

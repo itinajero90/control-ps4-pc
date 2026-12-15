@@ -90,7 +90,7 @@ class Peticion(BaseHTTPRequestHandler):
         try:
             while self.server.motor.vivo:
                 ajustes = self.server.ajustes
-                estado = json.dumps({**self.server.motor.estado(), "auto": ajustes.auto, "perfiles": ajustes.lista(),
+                estado = json.dumps({**self.server.motor.estado(), "perfiles": ajustes.lista(),
                                      "version": self.server.version()},
                                     ensure_ascii=False)
                 if estado != anterior or time.monotonic() - enviado > 5:
@@ -129,11 +129,8 @@ class Peticion(BaseHTTPRequestHandler):
             if not nueva:
                 return 409
             webbrowser.open(nueva["pagina"])
-        elif ruta == "/activar" and isinstance(valor, bool):
-            motor.activar(valor)
-        elif ruta == "/auto" and isinstance(valor, bool):
-            ajustes.poner_auto(valor)
-            motor.auto = valor
+        elif ruta == "/reintentar":
+            motor.activar(True)
         elif ruta == "/vibrar" and es_id(control) and isinstance(v.get("fuerte"), bool):
             motor.vibrar(control, v["fuerte"])
         elif ruta == "/color" and es_id(control) and es_color(v.get("color")):

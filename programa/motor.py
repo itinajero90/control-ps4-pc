@@ -122,7 +122,7 @@ class Ranura:
                 try:
                     self.virtual.enviar(datos)
                 except OSError:
-                    self.motor.fallo("El control para el juego dejó de responder. Actívalo otra vez.")
+                    self.motor.fallo("El control para el juego dejó de responder. Pulsa Reintentar.")
         elif ahora - self.ultimo > 1:
             self._soltar()  # sin datos: se vuelve a abrir
         if ahora - self.desde >= 1:
@@ -199,8 +199,8 @@ class Ranura:
 class Motor:
     def __init__(self, perfil_de=None):
         self.vivo = True
-        self.quiere = False  # lo que pidió la persona
-        self.auto = False  # activar solo al conectar un control
+        self.quiere = False  # modo juego encendido
+        self.auto = True  # se enciende solo apenas hay un control
         self.turno = None
         self.error = ""  # problema con el modo juego
         self.perfil_de = perfil_de or (lambda _id: dict(PERFIL_NORMAL))
@@ -233,6 +233,7 @@ class Motor:
     # --- Órdenes desde la pantalla ---
 
     def activar(self, si):
+        """Enciende o apaga el modo juego. La pantalla solo lo usa para reintentar tras un fallo."""
         self.error = ""
         self.quiere = bool(si)
         self.despertar.set()
@@ -277,11 +278,13 @@ class Motor:
             while self.vivo:
                 self._turno_al_dia()
                 nuevos = self._buscar()
-                if nuevos and self.auto and not self.quiere:
-                    self.activar(True)
-                    continue
                 with self.candado:
                     alguno = any(r.control for r in self.ranuras.values())
+                    hay = any(r.presente for r in self.ranuras.values())
+                # Tras un fallo no se insiste sin parar: se reintenta cuando se conecta un control o lo pide la persona.
+                if self.auto and hay and not self.quiere and (nuevos or not self.error):
+                    self.activar(True)
+                    continue
                 # Sin controles se busca seguido, para tomar el control antes que Steam.
                 self.despertar.wait(0.5 if alguno else 0.15)
                 self.despertar.clear()
@@ -326,7 +329,7 @@ class Motor:
             if turno.libre:
                 self.turno = turno
             else:
-                self.fallo("El puente anterior sigue abierto. Cierra su ventana negra y vuelve a activar.")
+                self.fallo("El puente anterior sigue abierto. Cierra su ventana negra y pulsa Reintentar.")
         elif not self.quiere and self.turno:
             with self.candado:
                 ocupado = any(r.virtual for r in self.ranuras.values())

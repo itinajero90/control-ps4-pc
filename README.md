@@ -16,9 +16,16 @@ No pide permisos de administrador, no descarga nada y no instala drivers. Para q
 
 ## Usar
 
-1. Enciende el control con el botón **PS**. El botón **Activar para jugar** se pone azul cuando el programa lo detecta.
-2. Pulsa **Activar para jugar**. Si marcas **Activar al conectar un control**, se activa solo cada vez que conectas uno.
-3. Abre el juego. Puedes cerrar la ventana: el programa sigue funcionando en segundo plano.
+1. Enciende el control con el botón **PS**.
+2. Abre el juego. Puedes cerrar la ventana: el programa sigue funcionando en segundo plano.
+
+No hay que pulsar nada: apenas el programa ve un control por Bluetooth, crea para él un control de PS4 por cable, que es el que ve el juego. Si algo falla (por ejemplo, falta ViGEmBus), la ventana lo explica y muestra el botón **Reintentar**.
+
+### Varios controles y perfiles
+
+- Cada control conectado aparece en la lista **Controles** como Control 1, Control 2, etc., y el juego recibe uno por cada uno.
+- Un perfil guarda el color de la luz y la fuerza de la vibración del juego (no, suave o normal). Elige un control en la lista y crea o cambia su perfil. El programa recuerda qué perfil usa cada control.
+- Hasta 12 perfiles. Siempre queda al menos uno.
 
 ### En segundo plano
 
@@ -27,14 +34,6 @@ Al cerrar la ventana, Control PS4 sigue funcionando y muestra un icono junto al 
 - Clic en el icono: vuelve a abrir la ventana. También sirve abrirlo otra vez desde el menú Inicio.
 - Clic derecho > **Salir**: lo cierra del todo. También puedes usar **Cerrar el programa del todo** en la ventana.
 
-**Activar para jugar** crea, para cada control conectado, un control de PS4 por cable que es el que ve el juego.
-
-### Varios controles y perfiles
-
-- Cada control conectado aparece en la lista **Controles** como Control 1, Control 2, etc., y el juego recibe uno por cada uno.
-- Un perfil guarda el color de la luz y la fuerza de la vibración del juego (no, suave o normal). Elige un control en la lista y crea o cambia su perfil. El programa recuerda qué perfil usa cada control.
-- Hasta 12 perfiles. Siempre queda al menos uno.
-
 ## Juegos de Steam: que no aparezca como Xbox
 
 Steam Input convierte el control de PS4 en uno de Xbox antes de que el juego lo vea. Para evitarlo en un juego:
@@ -42,7 +41,7 @@ Steam Input convierte el control de PS4 en uno de Xbox antes de que el juego lo 
 1. Cierra el juego.
 2. En la biblioteca de Steam, haz clic derecho en el juego y abre **Propiedades > Controlador**.
 3. Elige **Desactivar Steam Input**.
-4. Activa el modo juego en Control PS4 y abre el juego otra vez.
+4. Con tu control encendido y Control PS4 abierto, abre el juego otra vez.
 
 Para todos los juegos, desactiva Steam Input para controles de PlayStation en **Parámetros > Controlador**.
 

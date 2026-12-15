@@ -56,7 +56,7 @@
           <h1 id="titulo" role="status">Iniciando</h1>
           <p id="detalle"></p>
         </div>
-        <button id="activar" type="button" aria-pressed="false">Activar para jugar</button>
+        <button id="reintentar" type="button" hidden>Reintentar</button>
       </div>
       <p id="error" role="alert"></p>
     </section>
@@ -90,7 +90,7 @@
           <li>Cierra el juego.</li>
           <li>En la biblioteca de Steam, haz clic derecho en el juego y abre <strong>Propiedades &gt; Controlador</strong>.</li>
           <li>Elige <strong>Desactivar Steam Input</strong>.</li>
-          <li>Con el modo juego activado aquí, abre el juego otra vez.</li>
+          <li>Con tu control encendido y este programa abierto, abre el juego otra vez.</li>
         </ol>
         <p>Para todos los juegos, desactiva Steam Input para controles de PlayStation en <strong>Parámetros &gt; Controlador</strong>.</p>
         <p>Si un juego deja de reconocer el control, solo acepta Xbox: vuelve a activar Steam Input en ese juego.</p>
@@ -112,7 +112,6 @@
         </div>
         <p id="aviso-perfil" role="status"></p>
       </fieldset>
-      <label class="fila auto"><span>Activar al conectar un control</span><input id="auto" type="checkbox" role="switch"></label>
       <p class="segundo-plano">Si cierras esta ventana, el programa sigue funcionando. Lo encuentras en el icono junto al reloj.
         <button type="button" id="salir">Cerrar el programa del todo</button></p>
       <p class="nota">Versión <span id="version"></span>. El control para el juego es virtual. Cada juego decide si lo permite: lo usas bajo tu responsabilidad.</p>
