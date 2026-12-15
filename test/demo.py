@@ -21,8 +21,11 @@ class MotorFalso:
     IDS = ("a1b2c3d4e5f6", "0f1e2d3c4b5a")
 
     def __init__(self, modo="conectado", perfil_de=None):
-        self.modo, self.jugando, self.quiere = modo, modo in ("jugando", "steam"), modo in ("jugando", "steam")
-        self.pedidos, self.error, self.auto = [], "", False
+        # El modo juego se enciende solo apenas hay un control.
+        hay = modo not in ("apagado", "atascado", "error")
+        self.modo, self.jugando, self.quiere = modo, hay, hay
+        self.pedidos, self.auto = [], True
+        self.error = "No se pudo crear el control para el juego. Revisa que ViGEmBus esté instalado." if modo == "error" else ""
         self.perfil_de = perfil_de or (lambda _id: {"nombre": "Principal", "color": [47, 107, 255], "vibracion": 100})
         self.colores = {}
 
@@ -30,7 +33,7 @@ class MotorFalso:
         self.pedidos.append(("activar", si))
         self.quiere, self.error = si, ""
         if self.modo == "error":
-            self.quiere, self.error = False, "El puente anterior sigue abierto. Cierra su ventana negra y vuelve a activar."
+            self.quiere, self.error = False, "El puente anterior sigue abierto. Cierra su ventana negra y pulsa Reintentar."
             return
         threading.Timer(0.4, lambda: setattr(self, "jugando", si)).start()
 

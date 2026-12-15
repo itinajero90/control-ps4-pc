@@ -5,7 +5,6 @@ const toques = [...document.querySelectorAll("#toques circle")];
 
 let canal = null;
 let estado = null;
-let pedido = null; // cambio pedido que el programa todavía no confirma
 let elegido = null; // id del control que se muestra y se ajusta
 let huellaLista = "";
 let huellaPerfiles = "";
@@ -40,7 +39,8 @@ function sinPrograma() {
   $("mando").classList.add("apagado");
   poner($("titulo"), "El programa se detuvo");
   poner($("detalle"), "Cierra esta ventana y ábrelo otra vez desde el menú Inicio.");
-  $("activar").disabled = $("salir").disabled = true;
+  $("reintentar").hidden = true;
+  $("salir").disabled = true;
 }
 
 const hex = (rgb) => "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join("");
@@ -53,14 +53,13 @@ function resumen(e, conectados) {
   if (e.atascado && !e.conectado && !e.cable) {
     return ["Windows no terminó de conectar tu control", "Apágalo (mantén PS 10 segundos) y enciéndelo. Si sigue igual, quítalo en Configuración > Bluetooth y emparéjalo otra vez."];
   }
-  if (e.jugando && e.conectado) return ["Listo para jugar", `El juego ve ${plural(conectados, "control", "controles")} de PS4. Deja esta ventana abierta o minimizada mientras juegas.`];
-  if (e.jugando) return ["Esperando tu control", "Pulsa el botón PS para encenderlo."];
-  if (e.conectado) {
-    return [conectados === 1 ? "Control conectado" : `${conectados} controles conectados`,
-      "Activa el modo juego antes de abrir el juego: verá cada control como uno de PS4 por cable."];
+  if (e.error) return ["No se pudo preparar tu control para el juego", "Revisa el aviso de abajo y pulsa Reintentar."];
+  if (e.jugando && e.conectado) {
+    return ["Listo para jugar", `El juego ve ${plural(conectados, "control", "controles")} de PS4. Puedes cerrar esta ventana: el programa sigue funcionando.`];
   }
+  if (e.conectado) return ["Preparando tu control…", "En un momento el juego lo verá como un control de PS4 por cable."];
   if (e.cable) return ["Control conectado por cable", "Por cable no necesitas este programa: el juego recibe el control directamente."];
-  return ["Enciende tu control", "Pulsa el botón PS. Debe estar emparejado por Bluetooth."];
+  return ["Enciende tu control", "Pulsa el botón PS. Debe estar emparejado por Bluetooth. Se activa solo en cuanto aparece."];
 }
 
 function textoSteam(e) {
@@ -76,7 +75,6 @@ function textoControl(c) {
 
 function mostrar(e) {
   estado = e;
-  if (pedido === e.quiere || e.error) pedido = null;
   const conectados = e.controles.filter((c) => c.conectado).length;
   if (!e.controles.some((c) => c.id === elegido)) elegido = (e.controles.find((c) => c.conectado) ?? e.controles[0])?.id ?? null;
   const sel = e.controles.find((c) => c.id === elegido);
@@ -86,19 +84,13 @@ function mostrar(e) {
   poner($("detalle"), detalle);
   poner($("error"), e.error || e.aviso);
 
-  // Solo se puede activar con un control conectado; desactivar se puede siempre.
-  const cambiando = pedido !== null || e.quiere !== e.jugando;
-  const boton = $("activar");
-  boton.disabled = cambiando || (!e.jugando && !e.conectado);
-  boton.classList.toggle("ocupado", cambiando);
-  boton.setAttribute("aria-pressed", e.jugando);
-  poner(boton, cambiando ? (e.jugando ? "Desactivando…" : "Activando…") : e.jugando ? "Desactivar" : "Activar para jugar");
+  // El modo juego se enciende solo; el botón solo aparece si algo falló.
+  $("reintentar").hidden = !e.error;
 
   mostrarLista(e.controles);
   fila("e-juego", e.jugando ? "bien" : "", e.jugando ? `Activo: ${plural(e.controles.filter((c) => c.jugando).length, "control", "controles")} de PS4 para el juego` : "Inactivo");
   fila("e-steam", ...textoSteam(e));
   $("ayuda").hidden = e.conectado || e.cable;
-  $("auto").checked = e.auto;
   mostrarPerfil(e, sel);
   poner($("version"), e.version.actual);
   poner($("v-actual"), e.version.actual);
@@ -214,13 +206,8 @@ $("salir").addEventListener("click", async () => {
   poner($("detalle"), "Ya puedes cerrar esta ventana. Para volver a usarlo, ábrelo desde el menú Inicio.");
 });
 
-$("activar").addEventListener("click", () => {
-  pedido = !estado.jugando;
-  mostrar(estado);
-  enviar("/activar", pedido);
-});
+$("reintentar").addEventListener("click", () => enviar("/reintentar"));
 $("actualizar").addEventListener("click", () => enviar("/actualizar"));
-$("auto").addEventListener("change", (ev) => enviar("/auto", ev.target.checked));
 
 // ---------- Perfiles ----------
 

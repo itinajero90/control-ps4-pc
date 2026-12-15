@@ -25,17 +25,16 @@ def es_perfil(p):
 
 
 class Ajustes:
-    """Ajustes guardados: activar solo, perfiles y qué perfil usa cada control."""
+    """Ajustes guardados: perfiles y qué perfil usa cada control."""
 
     def __init__(self, ruta=None):
         self.ruta = ruta or Path(os.environ["APPDATA"]) / "ControlPS4PC" / "ajustes.json"
         self.candado = threading.RLock()
-        self.auto, self.perfiles, self.asignados = False, [dict(motor.PERFIL_NORMAL)], {}
+        self.perfiles, self.asignados = [dict(motor.PERFIL_NORMAL)], {}
         try:
             d = json.loads(self.ruta.read_text("utf-8"))
             if not isinstance(d, dict):
                 raise ValueError
-            self.auto = d.get("auto") is True
             perfiles = {}
             for p in d.get("perfiles") or []:
                 if es_perfil(p) and p["nombre"] not in perfiles and len(perfiles) < MAX_PERFILES:
@@ -57,7 +56,7 @@ class Ajustes:
     def _guardar(self):
         try:
             self.ruta.parent.mkdir(parents=True, exist_ok=True)
-            datos = {"auto": self.auto, "perfiles": self.perfiles, "asignados": self.asignados}
+            datos = {"perfiles": self.perfiles, "asignados": self.asignados}
             self.ruta.write_text(json.dumps(datos, ensure_ascii=False), "utf-8")
         except OSError:
             pass  # no poder guardar un ajuste no debe detener el juego
@@ -65,11 +64,6 @@ class Ajustes:
     def lista(self):
         with self.candado:
             return json.loads(json.dumps(self.perfiles))
-
-    def poner_auto(self, si):
-        with self.candado:
-            self.auto = bool(si)
-            self._guardar()
 
     def perfil_de(self, control):
         with self.candado:
@@ -144,7 +138,6 @@ def main():
         return 0
     ajustes = Ajustes()
     m = motor.Motor(ajustes.perfil_de)
-    m.auto = ajustes.auto and ventana
     try:
         web = servidor.Servidor(m, ajustes)
     except OSError:

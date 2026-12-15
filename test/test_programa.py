@@ -228,6 +228,7 @@ class PruebaMotor(unittest.TestCase):
             self.addCleanup(p.stop)
         self.perfiles = {}
         self.m = motor.Motor(lambda id_: self.perfiles.get(id_, dict(motor.PERFIL_NORMAL)))
+        self.m.auto = False  # cada prueba decide cuándo se enciende el modo juego
         self.addCleanup(self.m.terminar)
 
     def ranura(self, n=1):
@@ -283,19 +284,46 @@ class PruebaMotor(unittest.TestCase):
         self.presentes = ["bt-2", "bt-3"]
         self.assertTrue(esperar(lambda: self.control(1) and self.control(1).ruta == "bt-3"))
 
-    def test_activa_solo_al_conectar_un_control(self):
+    def test_se_activa_solo_apenas_ve_un_control(self):
         self.presentes, self.m.auto = [], True
         self.m.iniciar()
         time.sleep(0.3)
         self.assertFalse(self.m.quiere)
+        self.assertEqual(self.virtuales, [])
         self.presentes = ["bt-1"]
+        self.assertTrue(esperar(lambda: self.virtuales and self.virtuales[0].enviados and self.control().exclusivo))
+        self.assertTrue(esperar(lambda: self.m.estado()["jugando"]))
+
+    def test_ya_conectado_al_abrir_el_programa_se_activa_solo(self):
+        self.m.auto = True
+        self.m.iniciar()
         self.assertTrue(esperar(lambda: self.virtuales and self.virtuales[0].enviados))
-        # Si la persona lo desactiva, no vuelve a activarse solo con el mismo control.
-        self.m.activar(False)
-        self.assertTrue(esperar(lambda: self.virtuales[0].cerrado and self.control() and not self.control().exclusivo))
-        time.sleep(0.6)
-        self.assertFalse(self.m.quiere)
-        self.assertEqual(len(self.virtuales), 1)
+
+    def test_tras_un_fallo_no_insiste_sin_parar_y_reintenta_al_pedirlo(self):
+        intentos = []
+
+        def sin_driver():
+            intentos.append(1)
+            raise OSError("sin ViGEmBus")
+
+        with mock.patch.object(windows, "ControlVirtual", sin_driver):
+            self.m.auto = True
+            self.m.iniciar()
+            self.assertTrue(esperar(lambda: self.m.error))
+            time.sleep(0.8)
+            self.assertEqual(len(intentos), 1)
+            self.assertFalse(self.m.quiere)
+        self.m.activar(True)  # botón Reintentar
+        self.assertTrue(esperar(lambda: self.virtuales and self.virtuales[0].enviados))
+        self.assertEqual(self.m.error, "")
+
+    def test_tras_un_fallo_reintenta_al_conectar_otro_control(self):
+        with mock.patch.object(windows, "ControlVirtual", mock.Mock(side_effect=OSError)):
+            self.m.auto = True
+            self.m.iniciar()
+            self.assertTrue(esperar(lambda: self.m.error))
+        self.presentes = ["bt-1", "bt-2"]
+        self.assertTrue(esperar(lambda: len(self.virtuales) == 2))
 
     def test_lleva_la_vibracion_y_la_luz_del_juego_con_la_fuerza_del_perfil(self):
         self.jugar()
@@ -397,7 +425,7 @@ class PruebaServidor(unittest.TestCase):
 
     def test_valores_invalidos(self):
         uno = demo.MotorFalso.IDS[0]
-        for ruta, valor in (("/activar", 1), ("/color", {"control": uno, "color": [1, 2, 300]}),
+        for ruta, valor in (("/auto", True), ("/activar", True), ("/color", {"control": uno, "color": [1, 2, 300]}),
                             ("/color", {"control": uno, "color": [True, 1, 1]}), ("/color", [1, 2, 3]),
                             ("/vibrar", {"control": "../x", "fuerte": True}), ("/otra", True),
                             ("/perfil/crear", {"control": uno, "nombre": ""}),
@@ -410,13 +438,11 @@ class PruebaServidor(unittest.TestCase):
 
     def test_ordenes_y_ajustes_guardados(self):
         uno = demo.MotorFalso.IDS[0]
-        for ruta, valor in (("/activar", True), ("/vibrar", {"control": uno, "fuerte": False}),
-                            ("/color", {"control": uno, "color": [9, 9, 9]}), ("/auto", True)):
+        for ruta, valor in (("/reintentar", None), ("/vibrar", {"control": uno, "fuerte": False}),
+                            ("/color", {"control": uno, "color": [9, 9, 9]})):
             self.assertEqual(self.orden(ruta, valor), 204)
         self.assertEqual(self.motor.pedidos, [("activar", True), ("vibrar", uno, False), ("color", uno, [9, 9, 9])])
-        otra_vez = programa.Ajustes(self.ruta)
-        self.assertTrue(otra_vez.auto)
-        self.assertEqual(otra_vez.perfil_de(uno), motor.PERFIL_NORMAL)
+        self.assertEqual(programa.Ajustes(self.ruta).perfil_de(uno), motor.PERFIL_NORMAL)
 
     def test_perfiles(self):
         uno, dos = demo.MotorFalso.IDS
@@ -455,13 +481,13 @@ class PruebaServidor(unittest.TestCase):
             self.ruta.parent.mkdir(exist_ok=True)
             self.ruta.write_text(texto)
             a = programa.Ajustes(self.ruta)
-            self.assertEqual((a.auto, a.lista(), a.asignados), (False, [motor.PERFIL_NORMAL], {}))
+            self.assertEqual((a.lista(), a.asignados), ([motor.PERFIL_NORMAL], {}))
 
     def test_conserva_el_color_de_la_version_anterior(self):
         self.ruta.parent.mkdir(exist_ok=True)
         self.ruta.write_text('{"auto": true, "color": [10, 20, 30]}')
         a = programa.Ajustes(self.ruta)
-        self.assertEqual((a.auto, a.lista()[0]["color"]), (True, [10, 20, 30]))
+        self.assertEqual(a.lista()[0]["color"], [10, 20, 30])
 
     def test_cerrar_la_ventana_no_detiene_el_programa(self):
         avisos = []

@@ -60,6 +60,16 @@
       ],
       "port": 47850,
       "url": "http://127.0.0.1:47850"
+    },
+    {
+      "name": "demo-error",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "test/demo.py",
+        "error"
+      ],
+      "port": 47850,
+      "url": "http://127.0.0.1:47850"
     }
   ]
 }
