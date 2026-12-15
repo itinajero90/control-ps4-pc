@@ -11,8 +11,9 @@ import winreg
 from pathlib import Path
 
 NOMBRE = "Control PS4"
-VERSION = "1.3.0"
 ORIGEN = Path(__file__).resolve().parent.parent / "programa"
+sys.path.insert(0, str(ORIGEN))
+from novedades import VERSION  # noqa: E402  una sola fuente para el número de versión
 DESTINO = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "ControlPS4PC"
 REGISTRO = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ControlPS4PC"
 VIGEM = "https://github.com/nefarius/ViGEmBus/releases/latest"
@@ -53,7 +54,6 @@ def falta():
 
 
 def en_uso():
-    sys.path.insert(0, str(ORIGEN))
     import windows
     turno = windows.Turno("Programa")
     turno.soltar()

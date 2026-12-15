@@ -4,12 +4,21 @@
   --fondo: #10151d; --panel: #1a212c; --linea: #2d3848;
   --tinta: #eaeff6; --suave: #a9b5c5; --pozo: #121821; --tecla: #536176;
   --bien: #5fd0b0; --mal: #f79590;
+  --azul: #2f6bff; --azul-claro: #4a80ff;
 }
 * { box-sizing: border-box; margin: 0; }
 body {
   min-height: 100vh; color: var(--tinta); background: var(--fondo);
   font: 400 .95rem/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
+#nueva {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: .7rem clamp(1.25rem, 4vw, 3rem); background: color-mix(in srgb, var(--azul) 22%, var(--fondo));
+  border-bottom: 1px solid var(--azul);
+}
+#actualizar { background: var(--azul); border: 0; color: #fff; padding: 0 1rem; font-weight: 600; }
+#actualizar:hover { background: var(--azul-claro); }
+body:has(#nueva:not([hidden])) main { min-height: auto; height: auto; }
 main { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 20.5rem; }
 .escena {
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1.5rem;
@@ -29,12 +38,15 @@ h1 { font: 600 1.6rem/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sa
 button { font: inherit; color: var(--tinta); cursor: pointer; border-radius: .6rem; min-height: 2.5rem; }
 #activar {
   flex: none; min-width: 12.5rem; min-height: 3.5rem; padding: 0 1.5rem; border: 0;
-  font-size: 1.05rem; font-weight: 600; color: #0d131b; background: #eaeff6;
+  font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--azul);
+  box-shadow: 0 6px 20px -8px var(--azul);
 }
-#activar:hover:enabled { background: #fff; }
+#activar:hover:enabled { background: var(--azul-claro); }
+#activar:disabled { background: #2a3546; color: var(--suave); box-shadow: none; opacity: 1; }
 #activar[aria-pressed="true"] { color: var(--tinta); background: transparent; box-shadow: inset 0 0 0 2px var(--tecla); }
 #activar[aria-pressed="true"]:hover:enabled { box-shadow: inset 0 0 0 2px var(--suave); background: transparent; }
-button:disabled { opacity: .55; cursor: wait; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+#activar.ocupado { cursor: wait; }
 :focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
 
 ul { list-style: none; padding: 0; display: grid; gap: .95rem; }
@@ -44,6 +56,20 @@ li div { min-width: 0; }
 #estado div > span { color: var(--suave); font-size: .875rem; display: block; line-height: 1.4; }
 .punto { flex: none; width: .6rem; height: .6rem; margin-top: .45rem; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--tecla); }
 .bien .punto { background: var(--bien); box-shadow: none; }
+
+h2 { font-size: 1rem; font-weight: 600; margin-bottom: .6rem; }
+#lista { gap: .4rem; }
+#ninguno { color: var(--suave); font-size: .875rem; }
+.control {
+  width: 100%; display: flex; gap: .75rem; align-items: flex-start; text-align: left; padding: .55rem .7rem;
+  background: transparent; border: 1px solid var(--linea);
+}
+.control:hover { border-color: var(--tecla); }
+.control[aria-pressed="true"] { border-color: var(--azul); background: color-mix(in srgb, var(--azul) 12%, transparent); }
+.control strong { display: block; font-weight: 600; }
+.control div > span { color: var(--suave); font-size: .85rem; display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.control .punto { width: .75rem; height: .75rem; margin-top: .35rem; box-shadow: inset 0 0 0 2px var(--tecla); }
+.control.bien .punto { background: var(--c); box-shadow: 0 0 8px var(--c); }
 
 summary { cursor: pointer; color: #9dbdff; }
 details ol, details p { margin-top: .5rem; color: var(--suave); font-size: .875rem; }
@@ -56,6 +82,21 @@ fieldset:disabled .fila { opacity: .5; }
 .grupo { display: flex; gap: .4rem; }
 .grupo button { background: transparent; border: 1px solid var(--tecla); padding: 0 .8rem; font-size: .875rem; }
 .grupo button:hover:enabled { border-color: var(--tinta); }
+.grupo button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
+select, input[type="text"] {
+  font: inherit; color: var(--tinta); background: var(--pozo); border: 1px solid var(--tecla);
+  border-radius: .6rem; min-height: 2.5rem; padding: 0 .6rem; min-width: 0;
+}
+select { max-width: 11rem; }
+#crear { gap: .4rem; }
+#crear input { flex: 1; }
+.botones { justify-content: flex-start; gap: .4rem; }
+.botones button, #crear button { background: transparent; border: 1px solid var(--tecla); padding: 0 .8rem; font-size: .875rem; }
+.botones button:hover:enabled, #crear button:hover { border-color: var(--tinta); }
+#guardar { background: var(--azul) !important; border-color: var(--azul) !important; color: #fff; }
+#aviso-perfil { color: var(--suave); font-size: .85rem; }
+#aviso-perfil:empty { display: none; }
+[hidden] { display: none !important; }
 input[type="color"] { width: 3.5rem; height: 2.5rem; padding: .2rem; background: none; border: 1px solid var(--tecla); border-radius: .6rem; cursor: pointer; }
 .auto { border-top: 1px solid var(--linea); padding-top: 1rem; cursor: pointer; }
 input[role="switch"] {
@@ -63,6 +104,9 @@ input[role="switch"] {
   background: var(--pozo) radial-gradient(circle .5rem at .75rem 50%, var(--suave) 95%, transparent); border: 1px solid var(--tecla);
 }
 input[role="switch"]:checked { background: #2c6b5b radial-gradient(circle .5rem at 1.9rem 50%, #fff 95%, transparent); border-color: var(--bien); }
+.segundo-plano { color: var(--suave); font-size: .85rem; display: grid; gap: .5rem; justify-items: start; }
+#salir { background: transparent; border: 1px solid var(--tecla); padding: 0 .8rem; font-size: .875rem; }
+#salir:hover:enabled { border-color: var(--mal); color: var(--mal); }
 .nota { margin-top: auto; color: var(--suave); font-size: .8rem; line-height: 1.45; }
 
 #mando { width: 100%; max-width: 42rem; max-height: 62vh; transition: opacity .25s; }

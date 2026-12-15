@@ -12,6 +12,26 @@
       "url": "http://127.0.0.1:47850"
     },
     {
+      "name": "demo-dos",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "test/demo.py",
+        "dos"
+      ],
+      "port": 47850,
+      "url": "http://127.0.0.1:47850"
+    },
+    {
+      "name": "demo-nueva",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "test/demo.py",
+        "nueva"
+      ],
+      "port": 47850,
+      "url": "http://127.0.0.1:47850"
+    },
+    {
       "name": "demo-steam",
       "runtimeExecutable": "python",
       "runtimeArgs": [

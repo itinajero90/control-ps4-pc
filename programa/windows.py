@@ -261,18 +261,10 @@ class ControlBluetooth:
         hid.HidD_FreePreparsedData(previo)
         return caps
 
-    @classmethod
-    def buscar(cls, exclusivo=False):
-        error = None
-        for ruta in rutas_hid():
-            if BT_HID in ruta.lower() and "054c" in ruta.lower():
-                try:
-                    return cls(ruta, exclusivo)
-                except OSError as e:
-                    error = e
-        if error:
-            raise error
-        return None
+    @staticmethod
+    def rutas():
+        """Rutas de los controles de PS4 conectados por Bluetooth. Cada control tiene la suya."""
+        return [r for r in rutas_hid() if BT_HID in r and "054c" in r]
 
     def modo_completo(self):
         """Leer la calibración hace que el control envíe todos sus datos (informe 0x11)."""
