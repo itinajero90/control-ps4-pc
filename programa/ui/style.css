@@ -73,8 +73,9 @@ details strong { color: var(--tinta); font-weight: 600; }
 fieldset { border: 0; border-top: 1px solid var(--linea); padding: 1rem 0 0; display: grid; gap: .7rem; min-width: 0; }
 legend { float: left; font-weight: 600; width: 100%; }
 fieldset:disabled .fila { opacity: .5; }
-.fila { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.grupo { display: flex; gap: .4rem; }
+/* Si no cabe en una línea, los botones bajan a la siguiente en vez de salirse del panel. */
+.fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.grupo { display: flex; flex-wrap: wrap; gap: .4rem; }
 .grupo button { background: transparent; border: 1px solid var(--tecla); padding: 0 .8rem; font-size: .875rem; }
 .grupo button:hover:enabled { border-color: var(--tinta); }
 .grupo button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
@@ -82,9 +83,11 @@ select, input[type="text"] {
   font: inherit; color: var(--tinta); background: var(--pozo); border: 1px solid var(--tecla);
   border-radius: .6rem; min-height: 2.5rem; padding: 0 .6rem; min-width: 0;
 }
-select { max-width: 11rem; }
-#crear { gap: .4rem; }
-#crear input { flex: 1; }
+select { max-width: 100%; min-width: 0; }
+/* Nombre arriba, a todo el ancho; Guardar y Cancelar debajo. */
+#crear { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+#crear[hidden] { display: none; }
+#crear input { grid-column: 1 / -1; width: 100%; }
 .botones { justify-content: flex-start; gap: .4rem; }
 .botones button, #crear button { background: transparent; border: 1px solid var(--tecla); padding: 0 .8rem; font-size: .875rem; }
 .botones button:hover:enabled, #crear button:hover { border-color: var(--tinta); }
