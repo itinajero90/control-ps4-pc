@@ -10,6 +10,10 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
+  <div id="nueva" role="status" hidden>
+    <p><strong>Hay una versión nueva: <span id="v-nueva"></span>.</strong> Tienes la <span id="v-actual"></span>. Descárgala, cierra este programa y ejecuta el instalador.</p>
+    <button type="button" id="actualizar">Ver cómo actualizar</button>
+  </div>
   <main>
     <section class="escena" aria-label="Control en vivo">
       <svg id="mando" class="apagado" viewBox="0 0 640 420" role="img" aria-label="Dibujo del control. Se ilumina lo que pulsas.">
@@ -58,9 +62,14 @@
     </section>
 
     <aside>
+      <section id="controles" aria-labelledby="t-controles">
+        <h2 id="t-controles">Controles</h2>
+        <ul id="lista" aria-label="Controles conectados"></ul>
+        <p id="ninguno">Ningún control conectado por Bluetooth.</p>
+      </section>
+
       <ul id="estado" aria-label="Estado">
-        <li id="e-control"><span class="punto"></span><div><strong>Tu control</strong><span></span></div></li>
-        <li id="e-juego"><span class="punto"></span><div><strong>Control para el juego</strong><span></span></div></li>
+        <li id="e-juego"><span class="punto"></span><div><strong>Modo juego</strong><span></span></div></li>
         <li id="e-steam"><span class="punto"></span><div><strong>Steam</strong><span></span></div></li>
       </ul>
 
@@ -89,13 +98,24 @@
       </details>
 
       <fieldset id="ajustes">
-        <legend>Ajustes del control</legend>
+        <legend id="t-ajustes">Perfil del control</legend>
+        <label class="fila">Perfil <select id="perfil"></select></label>
+        <label class="fila">Color de la luz <input id="color" type="color" value="#2f6bff"></label>
+        <div class="fila"><span id="t-fuerza">Vibración del juego</span>
+          <span class="grupo" role="group" aria-labelledby="t-fuerza"><button type="button" data-fuerza="0" aria-pressed="false">No</button><button type="button" data-fuerza="50" aria-pressed="false">Suave</button><button type="button" data-fuerza="100" aria-pressed="false">Normal</button></span></div>
         <div class="fila"><span id="t-vibrar">Probar vibración</span>
           <span class="grupo" role="group" aria-labelledby="t-vibrar"><button type="button" data-vibrar="0">Suave</button><button type="button" data-vibrar="1">Fuerte</button></span></div>
-        <label class="fila">Color de la luz <input id="color" type="color" value="#2f6bff"></label>
+        <div class="fila botones"><button type="button" id="nuevo">Nuevo perfil</button><button type="button" id="borrar">Borrar perfil</button></div>
+        <div id="crear" class="fila" hidden>
+          <input id="nombre" type="text" maxlength="24" placeholder="Nombre del perfil" aria-label="Nombre del perfil nuevo" autocomplete="off">
+          <button type="button" id="guardar">Guardar</button><button type="button" id="cancelar">Cancelar</button>
+        </div>
+        <p id="aviso-perfil" role="status"></p>
       </fieldset>
-      <label class="fila auto"><span>Activar al abrir el programa</span><input id="auto" type="checkbox" role="switch"></label>
-      <p class="nota">El control para el juego es virtual. Cada juego decide si lo permite: lo usas bajo tu responsabilidad.</p>
+      <label class="fila auto"><span>Activar al conectar un control</span><input id="auto" type="checkbox" role="switch"></label>
+      <p class="segundo-plano">Si cierras esta ventana, el programa sigue funcionando. Lo encuentras en el icono junto al reloj.
+        <button type="button" id="salir">Cerrar el programa del todo</button></p>
+      <p class="nota">Versión <span id="version"></span>. El control para el juego es virtual. Cada juego decide si lo permite: lo usas bajo tu responsabilidad.</p>
     </aside>
   </main>
 </body>

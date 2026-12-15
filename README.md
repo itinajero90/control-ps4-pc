@@ -16,9 +16,24 @@ No pide permisos de administrador, no descarga nada y no instala drivers. Para q
 
 ## Usar
 
-1. Enciende el control con el botón **PS**.
-2. Pulsa **Activar para jugar**.
-3. Abre el juego. Deja la ventana abierta o minimizada.
+1. Enciende el control con el botón **PS**. El botón **Activar para jugar** se pone azul cuando el programa lo detecta.
+2. Pulsa **Activar para jugar**. Si marcas **Activar al conectar un control**, se activa solo cada vez que conectas uno.
+3. Abre el juego. Puedes cerrar la ventana: el programa sigue funcionando en segundo plano.
+
+### En segundo plano
+
+Al cerrar la ventana, Control PS4 sigue funcionando y muestra un icono junto al reloj de Windows (si no lo ves, búscalo en la flecha **^**).
+
+- Clic en el icono: vuelve a abrir la ventana. También sirve abrirlo otra vez desde el menú Inicio.
+- Clic derecho > **Salir**: lo cierra del todo. También puedes usar **Cerrar el programa del todo** en la ventana.
+
+**Activar para jugar** crea, para cada control conectado, un control de PS4 por cable que es el que ve el juego.
+
+### Varios controles y perfiles
+
+- Cada control conectado aparece en la lista **Controles** como Control 1, Control 2, etc., y el juego recibe uno por cada uno.
+- Un perfil guarda el color de la luz y la fuerza de la vibración del juego (no, suave o normal). Elige un control en la lista y crea o cambia su perfil. El programa recuerda qué perfil usa cada control.
+- Hasta 12 perfiles. Siempre queda al menos uno.
 
 ## Juegos de Steam: que no aparezca como Xbox
 
@@ -69,6 +84,7 @@ El segundo comando muestra la pantalla en `http://127.0.0.1:47850` con un contro
 - `programa/motor.py`: lectura, control virtual y convivencia con Steam.
 - `programa/windows.py`: acceso a Bluetooth y a ViGEmBus.
 - `programa/servidor.py`: une la pantalla con el motor. Solo acepta este equipo y exige una clave que cambia en cada inicio.
+- `programa/bandeja.py`: icono junto al reloj, para que siga funcionando sin la ventana.
 - `programa/ui/`: pantalla.
 - `instalador/`: instalar y desinstalar.
 - [Investigación y decisiones](docs/01-investigacion.md)

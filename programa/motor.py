@@ -1,7 +1,8 @@
-"""Lee el control de PS4 por Bluetooth y, si se activa, lo presenta como control de PS4 por cable.
+"""Lee los controles de PS4 por Bluetooth y, si se activa, presenta cada uno como control de PS4 por cable.
 
 Copia las entradas tal cual: no cambia botones ni agrega macros o ayudas.
 """
+import hashlib
 import queue
 import threading
 import time
@@ -9,77 +10,70 @@ import time
 import formato
 import windows
 
+PERFIL_NORMAL = {"nombre": "Principal", "color": [47, 107, 255], "vibracion": 100}
 
-class Motor:
-    def __init__(self, color=(47, 107, 255)):
-        self.vivo = True
-        self.quiere = False  # lo que pidió la persona
-        self.virtual = None
-        self.turno = None
-        self.control = None
-        self.datos = None
+
+class Ranura:
+    """Un control real y, en modo juego, el control virtual que lo representa ante el juego."""
+
+    def __init__(self, motor, ruta, numero):
+        self.motor, self.ruta, self.numero = motor, ruta, numero
+        self.id = hashlib.sha1(ruta.encode()).hexdigest()[:12]  # la pantalla nunca ve la ruta
+        self.presente, self.fin = True, False
+        self.control = self.virtual = self.datos = None
         self.ultimo = 0.0
         self.cuenta, self.desde, self.ritmo = 0, time.monotonic(), 0
-        self.aviso = ""  # problema con el control
-        self.error = ""  # problema con el modo juego
-        self.color = list(color)
-        self.sistema = {"steam": False, "cable": False, "atascado": False}
+        self.aviso = ""
+        self.perfil, self.color_perfil, self.vibracion = "", None, 100
+        self.color = list(PERFIL_NORMAL["color"])
+        self.cargar_perfil()
         self.ordenes = queue.Queue()
         self.candado = threading.Lock()
         self.alto = threading.Event()
         self.hilo_juego = None
-        self.hilos = [threading.Thread(target=f, daemon=True) for f in (self._correr, self._vigilar)]
+        self.hilo = threading.Thread(target=self._correr, daemon=True)
 
-    def iniciar(self):
-        for h in self.hilos:
-            h.start()
-
-    def terminar(self):
-        self.vivo = False
-        self.hilos[0].join(5)
-
-    # --- Órdenes desde la pantalla ---
-
-    def activar(self, si):
-        self.error = ""
-        self.quiere = bool(si)
-
-    def vibrar(self, fuerte):
-        self.ordenes.put(("vibrar", (0, 220) if fuerte else (180, 0)))
-
-    def pintar(self, rgb):
-        self.ordenes.put(("color", tuple(rgb)))
+    def cargar_perfil(self):
+        """Toma el perfil asignado. Solo cambia la luz si cambió el perfil o su color."""
+        p = self.motor.perfil_de(self.id)
+        self.vibracion = p["vibracion"]
+        if (p["nombre"], p["color"]) != (self.perfil, self.color_perfil):
+            self.perfil, self.color_perfil = p["nombre"], list(p["color"])
+            if hasattr(self, "ordenes"):
+                self.ordenes.put(("color", tuple(p["color"])))
+            else:
+                self.color = list(p["color"])
 
     def estado(self):
         datos, control = self.datos, self.control
         return {
+            "id": self.id,
+            "numero": self.numero,
             "conectado": bool(control),
-            "aviso": self.aviso,
-            "error": self.error,
-            "quiere": self.quiere,
             "jugando": bool(self.virtual),
             "exclusivo": bool(control and control.exclusivo),
             "ritmo": self.ritmo if control else 0,
             "color": self.color,
+            "perfil": self.perfil,
+            "vibracion": self.vibracion,
             "entrada": formato.legible(datos) if control and datos else None,
-            **self.sistema,
         }
 
-    # --- Hilo principal ---
+    # --- Hilo del control ---
 
     def _correr(self):
         parar_vibracion = 0.0
         try:
-            while self.vivo:
-                if self.quiere != bool(self.virtual):
+            while self.motor.vivo and not self.fin:
+                if self.motor.en_juego() != bool(self.virtual):
                     self._cambiar_modo()
-                if not self.control and not self._buscar():
+                if not self.control and not self._abrir():
                     time.sleep(0.15)  # corto, para tomar el control antes que Steam
                     continue
                 while not self.ordenes.empty():
                     tipo, valor = self.ordenes.get()
                     if tipo == "vibrar":
-                        self._escribir(formato.ordenes(vibracion=valor))
+                        self._escribir(formato.ordenes(vibracion=self._suavizar(valor)))
                         parar_vibracion = time.monotonic() + 0.6
                     else:
                         self.color = list(valor)
@@ -89,22 +83,24 @@ class Motor:
                     self._escribir(formato.ordenes(vibracion=(0, 0)))
                 self._leer()
         finally:
-            self.quiere = False
             self._cerrar_virtual()
             self._soltar()
 
-    def _buscar(self):
+    def _suavizar(self, vibracion):
+        return tuple(v * self.vibracion // 100 for v in vibracion)
+
+    def _abrir(self):
+        if not self.presente:
+            return False
         try:
-            nuevo = windows.ControlBluetooth.buscar(exclusivo=bool(self.virtual))
-            if nuevo and not nuevo.modo_completo():
+            nuevo = windows.ControlBluetooth(self.ruta, exclusivo=bool(self.virtual))
+            if not nuevo.modo_completo():
                 nuevo.cerrar()
                 raise OSError("no respondió")
         except OSError:
             self.aviso = "Windows ve el control, pero no responde. Apágalo y enciéndelo."
             return False
         self.aviso = ""
-        if not nuevo:
-            return False
         with self.candado:
             self.control = nuevo
         self.ultimo = time.monotonic()
@@ -126,10 +122,9 @@ class Motor:
                 try:
                     self.virtual.enviar(datos)
                 except OSError:
-                    self.quiere = False
-                    self.error = "El control para el juego dejó de responder. Actívalo otra vez."
+                    self.motor.fallo("El control para el juego dejó de responder. Actívalo otra vez.")
         elif ahora - self.ultimo > 1:
-            self._soltar()  # sin datos: se vuelve a buscar
+            self._soltar()  # sin datos: se vuelve a abrir
         if ahora - self.desde >= 1:
             self.ritmo = round(self.cuenta / (ahora - self.desde))
             self.cuenta, self.desde = 0, ahora
@@ -160,13 +155,9 @@ class Motor:
     # --- Modo juego ---
 
     def _cambiar_modo(self):
-        if not self.quiere:
+        if not self.motor.en_juego():
             self._cerrar_virtual()
         else:
-            self.turno = windows.Turno("Puente")
-            if not self.turno.libre:
-                self._fallo("El puente anterior sigue abierto. Cierra su ventana negra y vuelve a activar.")
-                return
             virtual = None
             try:
                 virtual = windows.ControlVirtual()
@@ -174,7 +165,7 @@ class Motor:
             except OSError:
                 if virtual:
                     virtual.cerrar()
-                self._fallo("No se pudo crear el control para el juego. Revisa que ViGEmBus esté instalado.")
+                self.motor.fallo("No se pudo crear el control para el juego. Revisa que ViGEmBus esté instalado.")
                 return
             self.virtual = virtual
             self.alto.clear()
@@ -182,35 +173,170 @@ class Motor:
             self.hilo_juego.start()
         self._soltar()  # se reabre en exclusiva al jugar, y compartido al terminar
 
-    def _fallo(self, texto):
-        self.quiere, self.error = False, texto
-        self._liberar_turno()
-
-    def _liberar_turno(self):
-        if self.turno:
-            self.turno.soltar()
-            self.turno = None
-
     def _cerrar_virtual(self):
         virtual, self.virtual = self.virtual, None
         if virtual:
             self.alto.set()
             self.hilo_juego.join(2)
             virtual.cerrar()
-        self._liberar_turno()
 
     def _escuchar_juego(self, virtual):
-        """Lleva al control real la vibración y la luz que pide el juego."""
+        """Lleva al control real la vibración y la luz que pide el juego, con la fuerza del perfil."""
         while not self.alto.is_set():
             try:
                 informe = virtual.recibir(100)
             except OSError:
                 self.alto.wait(0.2)
                 continue
-            if informe:
-                if informe[0] == 0x05 and informe[1] & 0x02:
+            if informe and len(informe) >= 11 and informe[0] == 0x05:
+                informe = bytearray(informe)
+                informe[4:6] = self._suavizar(informe[4:6])
+                if informe[1] & 0x02:
                     self.color = list(informe[6:9])
-                self._escribir(informe)
+                self._escribir(bytes(informe))
+
+
+class Motor:
+    def __init__(self, perfil_de=None):
+        self.vivo = True
+        self.quiere = False  # lo que pidió la persona
+        self.auto = False  # activar solo al conectar un control
+        self.turno = None
+        self.error = ""  # problema con el modo juego
+        self.perfil_de = perfil_de or (lambda _id: dict(PERFIL_NORMAL))
+        self.ranuras = {}  # ruta -> Ranura
+        self.sistema = {"steam": False, "cable": False, "atascado": False}
+        self.candado = threading.Lock()
+        self.despertar = threading.Event()
+        self.hilos = [threading.Thread(target=f, daemon=True) for f in (self._correr, self._vigilar)]
+
+    def iniciar(self):
+        for h in self.hilos:
+            h.start()
+
+    def terminar(self):
+        self.vivo = False
+        self.despertar.set()
+        self.hilos[0].join(5)
+
+    def en_juego(self):
+        return self.quiere and self.turno is not None
+
+    def fallo(self, texto):
+        self.quiere, self.error = False, texto
+        self.despertar.set()
+
+    def _ranura(self, id_):
+        with self.candado:
+            return next((r for r in self.ranuras.values() if r.id == id_), None)
+
+    # --- Órdenes desde la pantalla ---
+
+    def activar(self, si):
+        self.error = ""
+        self.quiere = bool(si)
+        self.despertar.set()
+
+    def vibrar(self, id_, fuerte):
+        if r := self._ranura(id_):
+            r.ordenes.put(("vibrar", (0, 220) if fuerte else (180, 0)))
+
+    def pintar(self, id_, rgb):
+        """Muestra un color en un control mientras se elige. No lo guarda."""
+        if r := self._ranura(id_):
+            r.ordenes.put(("color", tuple(rgb)))
+
+    def recargar_perfiles(self):
+        with self.candado:
+            ranuras = list(self.ranuras.values())
+        for r in ranuras:
+            r.cargar_perfil()
+
+    def estado(self):
+        with self.candado:
+            ranuras = sorted(self.ranuras.values(), key=lambda r: r.numero)
+        controles = [r.estado() for r in ranuras]
+        if self.quiere:
+            jugando = self.turno is not None and all(r.virtual for r in ranuras if r.presente)
+        else:
+            jugando = any(c["jugando"] for c in controles)
+        return {
+            "conectado": any(c["conectado"] for c in controles),
+            "aviso": next((r.aviso for r in ranuras if r.aviso and r.presente), ""),
+            "error": self.error,
+            "quiere": self.quiere,
+            "jugando": jugando,
+            "controles": controles,
+            **self.sistema,
+        }
+
+    # --- Hilo principal: busca controles nuevos y lleva el turno del modo juego ---
+
+    def _correr(self):
+        try:
+            while self.vivo:
+                self._turno_al_dia()
+                nuevos = self._buscar()
+                if nuevos and self.auto and not self.quiere:
+                    self.activar(True)
+                    continue
+                with self.candado:
+                    alguno = any(r.control for r in self.ranuras.values())
+                # Sin controles se busca seguido, para tomar el control antes que Steam.
+                self.despertar.wait(0.5 if alguno else 0.15)
+                self.despertar.clear()
+        finally:
+            self.quiere = False
+            with self.candado:
+                ranuras = list(self.ranuras.values())
+            for r in ranuras:
+                r.fin = True
+            for r in ranuras:
+                r.hilo.join(3)
+            self._soltar_turno()
+
+    def _buscar(self):
+        """Avisa si apareció un control: uno nuevo o uno que volvió."""
+        try:
+            presentes = set(windows.ControlBluetooth.rutas())
+        except OSError:
+            return False
+        nuevos, terminadas = False, []
+        with self.candado:
+            for ruta in sorted(presentes - self.ranuras.keys()):
+                usados = {r.numero for r in self.ranuras.values()}
+                numero = next(n for n in range(1, 100) if n not in usados)
+                r = self.ranuras[ruta] = Ranura(self, ruta, numero)
+                r.hilo.start()
+                nuevos = True
+            for ruta, r in list(self.ranuras.items()):
+                antes, r.presente = r.presente, ruta in presentes
+                nuevos |= r.presente and not antes
+                # Un control que se fue se olvida, salvo si su control para el juego espera que vuelva.
+                if not r.presente and not r.control and not self.en_juego():
+                    r.fin = True
+                    terminadas.append(self.ranuras.pop(ruta))
+        for r in terminadas:
+            r.hilo.join(2)
+        return nuevos
+
+    def _turno_al_dia(self):
+        if self.quiere and not self.turno:
+            turno = windows.Turno("Puente")
+            if turno.libre:
+                self.turno = turno
+            else:
+                self.fallo("El puente anterior sigue abierto. Cierra su ventana negra y vuelve a activar.")
+        elif not self.quiere and self.turno:
+            with self.candado:
+                ocupado = any(r.virtual for r in self.ranuras.values())
+            if not ocupado:
+                self._soltar_turno()
+
+    def _soltar_turno(self):
+        turno, self.turno = self.turno, None
+        if turno:
+            turno.soltar()
 
     # --- Otros programas ---
 
