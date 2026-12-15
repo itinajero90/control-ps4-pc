@@ -76,6 +76,8 @@ fieldset:disabled .fila { opacity: .5; }
 /* Si no cabe en una línea, los botones bajan a la siguiente en vez de salirse del panel. */
 .fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .grupo { display: flex; flex-wrap: wrap; gap: .4rem; }
+/* Título arriba y sus botones debajo, siempre igual, aunque quepan en una línea. */
+.fila.apilada { flex-direction: column; align-items: flex-start; gap: .45rem; }
 .grupo button { background: transparent; border: 1px solid var(--tecla); padding: 0 .8rem; font-size: .875rem; }
 .grupo button:hover:enabled { border-color: var(--tinta); }
 .grupo button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
