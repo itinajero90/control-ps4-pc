@@ -14,13 +14,20 @@ PERFIL_NORMAL = {"nombre": "Principal", "color": [47, 107, 255], "vibracion": 10
 AUSENCIA = 60  # segundos sin datos del control real antes de quitar el virtual
 PAUSA_MIN, PAUSA_MAX = 0.15, 5  # espera entre intentos de abrir un control que no responde
 
+SILENCIO = 3  # segundos sin datos para dejar de contarlo como conectado al numerar
+
+
+def identidad(texto):
+    """Identificador para la pantalla y los perfiles: nunca muestra la ruta ni el número de serie."""
+    return hashlib.sha1(texto.encode()).hexdigest()[:12]
+
 
 class Ranura:
     """Un control real y, en modo juego, el control virtual que lo representa ante el juego."""
 
-    def __init__(self, motor, ruta, numero):
+    def __init__(self, motor, ruta, numero, id_=None):
         self.motor, self.ruta, self.numero = motor, ruta, numero
-        self.id = hashlib.sha1(ruta.encode()).hexdigest()[:12]  # la pantalla nunca ve la ruta
+        self.id = id_ or identidad(ruta)
         self.presente, self.fin = True, False
         self.control = self.virtual = self.datos = None
         self.ultimo = 0.0
@@ -48,6 +55,9 @@ class Ranura:
                 self.ordenes.put(("color", tuple(p["color"])))
             else:
                 self.color = list(p["color"])
+
+    def activa(self):
+        return self.presente and time.monotonic() - self.visto < SILENCIO
 
     def estado(self):
         datos, control = self.datos, self.control
@@ -227,7 +237,7 @@ class Motor:
         self.turno = None
         self.error = ""  # problema con el modo juego
         self.perfil_de = perfil_de or (lambda _id: dict(PERFIL_NORMAL))
-        self.ranuras = {}  # ruta -> Ranura
+        self.ranuras = {}  # ruta -> Ranura, por orden de llegada
         self.sistema = {"steam": False, "cable": False, "atascado": False}
         self.candado = threading.Lock()
         self.despertar = threading.Event()
@@ -329,12 +339,22 @@ class Motor:
         except OSError:
             return False
         nuevos, terminadas = False, []
+        # Solo este hilo cambia la lista de ranuras. La serie se lee sin el candado: puede tardar.
+        series = {ruta: windows.serie(ruta) for ruta in sorted(presentes - self.ranuras.keys())}
         with self.candado:
-            for ruta in sorted(presentes - self.ranuras.keys()):
-                usados = {r.numero for r in self.ranuras.values()}
-                numero = next(n for n in range(1, 100) if n not in usados)
-                r = self.ranuras[ruta] = Ranura(self, ruta, numero)
-                r.hilo.start()
+            for ruta, serie in series.items():
+                id_ = identidad(serie or ruta)
+                r = next((r for r in self.ranuras.values() if r.id == id_), None)
+                if r and r.ruta not in presentes:
+                    # El mismo control, emparejado otra vez: conserva perfil, número y control virtual.
+                    self.ranuras = {ruta if x is r else k: x for k, x in self.ranuras.items()}
+                    r.ruta = ruta
+                    r.volvio()
+                else:
+                    if r:
+                        id_ = identidad(ruta)  # dos controles con la misma serie
+                    r = self.ranuras[ruta] = Ranura(self, ruta, len(self.ranuras) + 1, id_)
+                    r.hilo.start()
                 nuevos = True
             for ruta, r in list(self.ranuras.items()):
                 antes, r.presente = r.presente, ruta in presentes
@@ -345,9 +365,19 @@ class Motor:
                 if not r.presente and not r.control and (r.dormido or not self.en_juego()):
                     r.fin = True
                     terminadas.append(self.ranuras.pop(ruta))
+            self._numerar()
         for r in terminadas:
             r.hilo.join(2)
         return nuevos
+
+    def _numerar(self):
+        """1, 2, 3… por orden de llegada, primero los conectados: si hay uno solo, es el 1.
+
+        Un control sin número de serie parece nuevo al emparejarlo otra vez; el anterior
+        sigue un rato en la lista y no debe quitarle el número.
+        """
+        for n, r in enumerate(sorted(self.ranuras.values(), key=lambda r: not r.activa()), 1):
+            r.numero = n
 
     def _turno_al_dia(self):
         if self.quiere and not self.turno:
