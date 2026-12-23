@@ -265,6 +265,56 @@ class PruebaMotor(unittest.TestCase):
         self.assertTrue(esperar(lambda: self.control() and self.virtuales[0].enviados[-1] != formato.NEUTRO))
         self.assertEqual(len(self.virtuales), 1)
 
+    def test_quita_el_virtual_si_el_control_no_vuelve_y_lo_crea_si_regresa(self):
+        with mock.patch.object(motor, "AUSENCIA", 0.4):
+            self.jugar()
+            self.presentes = []
+            self.control().desconectado = True
+            self.assertTrue(esperar(lambda: self.virtuales[0].cerrado and not self.m.ranuras))
+            self.assertFalse(self.m.estado()["jugando"])
+            self.presentes = ["bt-1"]
+            self.assertTrue(esperar(lambda: len(self.virtuales) == 2 and self.virtuales[1].enviados and self.control()))
+            self.assertTrue(esperar(lambda: self.m.estado()["jugando"]))
+
+    def test_quita_el_virtual_aunque_windows_siga_mostrando_el_control(self):
+        with mock.patch.object(motor, "AUSENCIA", 0.4):
+            self.jugar()
+            with mock.patch.object(ControlFalso, "modo_completo", lambda _: False):
+                self.control().desconectado = True
+                self.assertTrue(esperar(lambda: self.virtuales[0].cerrado))
+                self.assertFalse(self.m.estado()["jugando"])
+            # Sin desaparecer de Windows, vuelve a responder.
+            self.assertTrue(esperar(lambda: len(self.virtuales) == 2 and self.virtuales[1].enviados))
+
+    def test_si_no_responde_espera_cada_vez_mas(self):
+        with mock.patch.object(ControlFalso, "modo_completo", lambda _: False):
+            self.m.iniciar()
+            time.sleep(2)
+            # Con espera fija de 0,15 s serían unos 13 intentos.
+            self.assertTrue(2 <= len(self.controles) <= 5, len(self.controles))
+            self.presentes = []
+            self.assertTrue(esperar(lambda: not self.m.ranuras))
+        self.presentes = ["bt-1"]
+        self.assertTrue(esperar(self.control, 1))
+
+    def test_si_abre_pero_falla_al_leer_tambien_espera(self):
+        with mock.patch.object(ControlFalso, "leer", mock.Mock(side_effect=OSError)):
+            self.m.iniciar()
+            time.sleep(2)
+            self.assertTrue(2 <= len(self.controles) <= 5, len(self.controles))
+
+    def test_la_espera_tiene_tope_y_se_borra_al_volver(self):
+        self.addCleanup(self.m.iniciar)  # la limpieza cierra el motor: debe haber arrancado
+        r = motor.Ranura(self.m, "bt-1", 1)
+        for _ in range(20):
+            r._tropiezo()
+        self.assertEqual(r.pausa, motor.PAUSA_MAX)
+        self.assertFalse(r._abrir())
+        self.assertEqual(self.controles, [])
+        r.volvio()
+        self.assertTrue(r._abrir())
+        r._soltar()
+
     def test_cada_control_tiene_su_control_para_el_juego(self):
         self.presentes = ["bt-1", "bt-2"]
         self.jugar()

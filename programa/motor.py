@@ -11,6 +11,8 @@ import formato
 import windows
 
 PERFIL_NORMAL = {"nombre": "Principal", "color": [47, 107, 255], "vibracion": 100}
+AUSENCIA = 60  # segundos sin datos del control real antes de quitar el virtual
+PAUSA_MIN, PAUSA_MAX = 0.15, 5  # espera entre intentos de abrir un control que no responde
 
 
 class Ranura:
@@ -22,6 +24,9 @@ class Ranura:
         self.presente, self.fin = True, False
         self.control = self.virtual = self.datos = None
         self.ultimo = 0.0
+        self.visto = time.monotonic()  # último dato válido; abrirlo no cuenta
+        self.dormido = False  # ausente demasiado tiempo: sin control virtual hasta que vuelva
+        self.pausa = self.reintento = 0.0
         self.cuenta, self.desde, self.ritmo = 0, time.monotonic(), 0
         self.aviso = ""
         self.perfil, self.color_perfil, self.vibracion = "", None, 100
@@ -65,10 +70,12 @@ class Ranura:
         parar_vibracion = 0.0
         try:
             while self.motor.vivo and not self.fin:
-                if self.motor.en_juego() != bool(self.virtual):
+                if not self.control and time.monotonic() - self.visto > AUSENCIA:
+                    self.dormido = True
+                if self._debe_jugar() != bool(self.virtual):
                     self._cambiar_modo()
                 if not self.control and not self._abrir():
-                    time.sleep(0.15)  # corto, para tomar el control antes que Steam
+                    time.sleep(PAUSA_MIN)  # corto, para tomar el control antes que Steam
                     continue
                 while not self.ordenes.empty():
                     tipo, valor = self.ordenes.get()
@@ -89,8 +96,20 @@ class Ranura:
     def _suavizar(self, vibracion):
         return tuple(v * self.vibracion // 100 for v in vibracion)
 
+    def _debe_jugar(self):
+        return self.motor.en_juego() and not self.dormido
+
+    def _tropiezo(self):
+        """Cada fallo seguido duplica la espera, para no saturar el Bluetooth."""
+        self.pausa = min(max(self.pausa * 2, PAUSA_MIN), PAUSA_MAX)
+        self.reintento = time.monotonic() + self.pausa
+
+    def volvio(self):
+        """El control acaba de aparecer: se intenta abrir sin esperar."""
+        self.pausa = self.reintento = 0.0
+
     def _abrir(self):
-        if not self.presente:
+        if not self.presente or time.monotonic() < self.reintento:
             return False
         try:
             nuevo = windows.ControlBluetooth(self.ruta, exclusivo=bool(self.virtual))
@@ -99,6 +118,7 @@ class Ranura:
                 raise OSError("no respondió")
         except OSError:
             self.aviso = "Windows ve el control, pero no responde. Apágalo y enciéndelo."
+            self._tropiezo()
             return False
         self.aviso = ""
         with self.candado:
@@ -112,11 +132,13 @@ class Ranura:
             informe = self.control.leer(50)
         except OSError:
             self._soltar()
+            self._tropiezo()
             return
         datos = informe and formato.entrada_bt_a_usb(informe)
         ahora = time.monotonic()
         if datos:
-            self.datos, self.ultimo = datos, ahora
+            self.datos, self.ultimo, self.visto = datos, ahora, ahora
+            self.dormido, self.pausa = False, 0.0
             self.cuenta += 1
             if self.virtual:
                 try:
@@ -125,6 +147,7 @@ class Ranura:
                     self.motor.fallo("El control para el juego dejó de responder. Pulsa Reintentar.")
         elif ahora - self.ultimo > 1:
             self._soltar()  # sin datos: se vuelve a abrir
+            self._tropiezo()
         if ahora - self.desde >= 1:
             self.ritmo = round(self.cuenta / (ahora - self.desde))
             self.cuenta, self.desde = 0, ahora
@@ -155,7 +178,7 @@ class Ranura:
     # --- Modo juego ---
 
     def _cambiar_modo(self):
-        if not self.motor.en_juego():
+        if not self._debe_jugar():
             self._cerrar_virtual()
         else:
             virtual = None
@@ -258,7 +281,8 @@ class Motor:
             ranuras = sorted(self.ranuras.values(), key=lambda r: r.numero)
         controles = [r.estado() for r in ranuras]
         if self.quiere:
-            jugando = self.turno is not None and all(r.virtual for r in ranuras if r.presente)
+            jugando = (self.turno is not None and any(r.virtual for r in ranuras)
+                       and all(r.virtual for r in ranuras if r.presente and not r.dormido))
         else:
             jugando = any(c["jugando"] for c in controles)
         return {
@@ -314,9 +338,11 @@ class Motor:
                 nuevos = True
             for ruta, r in list(self.ranuras.items()):
                 antes, r.presente = r.presente, ruta in presentes
-                nuevos |= r.presente and not antes
-                # Un control que se fue se olvida, salvo si su control para el juego espera que vuelva.
-                if not r.presente and not r.control and not self.en_juego():
+                if r.presente and not antes:
+                    nuevos = True
+                    r.volvio()
+                # Un control que se fue se olvida. Al jugar, su control virtual lo espera un rato (AUSENCIA).
+                if not r.presente and not r.control and (r.dormido or not self.en_juego()):
                     r.fin = True
                     terminadas.append(self.ranuras.pop(ruta))
         for r in terminadas:

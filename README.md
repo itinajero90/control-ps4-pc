@@ -21,6 +21,8 @@ No pide permisos de administrador, no descarga nada y no instala drivers. Para q
 
 No hay que pulsar nada: apenas el programa ve un control por Bluetooth, crea para él un control de PS4 por cable, que es el que ve el juego. Si algo falla (por ejemplo, falta ViGEmBus), la ventana lo explica y muestra el botón **Reintentar**.
 
+Si apagas el control o se desconecta, el control virtual lo espera 60 segundos y luego se quita. Al encenderlo otra vez, se crea de nuevo.
+
 ### Varios controles y perfiles
 
 - Cada control conectado aparece en la lista **Controles** como Control 1, Control 2, etc., y el juego recibe uno por cada uno.
