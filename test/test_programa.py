@@ -120,6 +120,12 @@ class Novedades(unittest.TestCase):
 
 
 class Driver(unittest.TestCase):
+    def test_serie_valida(self):
+        self.assertEqual(windows.serie_valida("90895F5AE7B6"), "90895f5ae7b6")
+        self.assertEqual(windows.serie_valida("90:89:5f:5a:e7:b6"), "90895f5ae7b6")
+        for mala in ("", "000000000000", "ffffffffffff", "1234", "no es una serie"):
+            self.assertEqual(windows.serie_valida(mala), "")
+
     def test_codigos_del_driver(self):
         self.assertEqual(windows.CONECTAR, 0x2AA004)
         self.assertEqual(windows.VERSION, 0x2AA00C)
@@ -221,7 +227,8 @@ class PruebaMotor(unittest.TestCase):
             self.virtuales.append(VirtualFalso())
             return self.virtuales[-1]
 
-        for nombre, valor in (("ControlBluetooth", Bluetooth), ("ControlVirtual", virtual), ("Turno", TurnoFalso),
+        self.series = {}  # ruta -> número de serie; sin él, se reconoce por la ruta
+        for nombre, valor in (("ControlBluetooth", Bluetooth), ("serie", lambda ruta: self.series.get(ruta, "")), ("ControlVirtual", virtual), ("Turno", TurnoFalso),
                               ("procesos", set), ("hay_cable", lambda: False), ("bluetooth_atascado", lambda: True)):
             p = mock.patch.object(windows, nombre, valor)
             p.start()
@@ -324,15 +331,58 @@ class PruebaMotor(unittest.TestCase):
         self.assertTrue(e["jugando"] and all(c["jugando"] for c in e["controles"]))
         self.assertNotEqual(e["controles"][0]["id"], e["controles"][1]["id"])
 
-    def test_un_control_que_se_va_sin_jugar_se_olvida_y_libera_su_numero(self):
+    def test_si_queda_un_solo_control_es_el_1(self):
         self.presentes = ["bt-1", "bt-2"]
         self.m.iniciar()
         self.assertTrue(esperar(lambda: self.control(2)))
         self.presentes = ["bt-2"]
         self.ranura(1).control.desconectado = True
-        self.assertTrue(esperar(lambda: [c["numero"] for c in self.m.estado()["controles"]] == [2]))
-        self.presentes = ["bt-2", "bt-3"]
-        self.assertTrue(esperar(lambda: self.control(1) and self.control(1).ruta == "bt-3"))
+        self.assertTrue(esperar(lambda: [c["numero"] for c in self.m.estado()["controles"]] == [1]))
+        self.assertEqual(self.control(1).ruta, "bt-2")
+        self.presentes = ["bt-1", "bt-2"]
+        self.assertTrue(esperar(lambda: self.control(2) and self.control(2).ruta == "bt-1"))
+        self.assertEqual(self.control(1).ruta, "bt-2")
+
+    def test_un_control_emparejado_otra_vez_es_el_1_aunque_se_espere_al_anterior(self):
+        self.jugar()
+        self.presentes = ["bt-nuevo"]
+        self.control().desconectado = True
+        self.assertTrue(esperar(lambda: self.control(1) and self.control(1).ruta == "bt-nuevo"))
+        self.assertEqual(self.ranura(2).ruta, "bt-1")
+        self.assertIsNone(self.control(2))
+
+    def test_reconoce_por_la_serie_un_control_emparejado_otra_vez(self):
+        self.series = {"bt-1": "90895f5ae7b6", "bt-nuevo": "90895f5ae7b6"}
+        self.perfiles[motor.identidad("90895f5ae7b6")] = {"nombre": "Rojo", "color": [255, 0, 0], "vibracion": 100}
+        self.jugar()
+        id_ = self.ranura().id
+        self.presentes = ["bt-nuevo"]
+        self.control().desconectado = True
+        self.assertTrue(esperar(lambda: self.control() and self.control().ruta == "bt-nuevo"))
+        controles = self.m.estado()["controles"]
+        self.assertEqual([(c["id"], c["numero"], c["perfil"]) for c in controles], [(id_, 1, "Rojo")])
+        self.assertEqual(len(self.virtuales), 1)
+        self.assertFalse(self.virtuales[0].cerrado)
+        enviados = len(self.virtuales[0].enviados)
+        self.assertTrue(esperar(lambda: len(self.virtuales[0].enviados) > enviados + 5))
+
+    def test_dos_controles_con_la_misma_serie_no_se_mezclan(self):
+        self.series = {"bt-1": "90895f5ae7b6", "bt-2": "90895f5ae7b6"}
+        self.presentes = ["bt-1", "bt-2"]
+        self.jugar()
+        self.assertTrue(esperar(lambda: self.control(1) and self.control(2)))
+        self.assertNotEqual(self.ranura(1).id, self.ranura(2).id)
+
+    def test_un_corte_corto_no_cambia_los_numeros(self):
+        self.presentes = ["bt-1", "bt-2"]
+        self.jugar()
+        self.assertTrue(esperar(lambda: self.control(1) and self.control(2)))
+        self.presentes = ["bt-2"]
+        self.control(1).desconectado = True
+        self.assertTrue(esperar(lambda: self.ranura(1).ruta == "bt-2"))
+        self.presentes = ["bt-1", "bt-2"]
+        self.assertTrue(esperar(lambda: self.control(1) and self.control(1).ruta == "bt-1"
+                                and self.control(2) and self.control(2).ruta == "bt-2"))
 
     def test_se_activa_solo_apenas_ve_un_control(self):
         self.presentes, self.m.auto = [], True

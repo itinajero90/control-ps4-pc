@@ -25,8 +25,8 @@ Si apagas el control o se desconecta, el control virtual lo espera 60 segundos y
 
 ### Varios controles y perfiles
 
-- Cada control conectado aparece en la lista **Controles** como Control 1, Control 2, etc., y el juego recibe uno por cada uno.
-- Un perfil guarda el color de la luz y la fuerza de la vibración del juego (no, suave o normal). Elige un control en la lista y crea o cambia su perfil. El programa recuerda qué perfil usa cada control.
+- Cada control conectado aparece en la lista **Controles** como Control 1, Control 2, etc., y el juego recibe uno por cada uno. Los números siguen el orden de llegada: si solo hay uno conectado, siempre es el Control 1.
+- Un perfil guarda el color de la luz y la fuerza de la vibración del juego (no, suave o normal). Elige un control en la lista y crea o cambia su perfil. El programa recuerda qué perfil usa cada control por su número de serie, aunque lo emparejes otra vez. Si el control no tiene uno válido, usa la dirección que le da Windows y puede perder el perfil al emparejarlo.
 - Hasta 12 perfiles. Siempre queda al menos uno.
 
 ### En segundo plano

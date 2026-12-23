@@ -1,6 +1,8 @@
 """Acceso al control por Bluetooth (HID) y al driver ViGEmBus, solo con la API de Windows."""
 import ctypes as c
+import re
 import struct
+import time
 from ctypes import wintypes as w
 
 k32 = c.WinDLL("kernel32", use_last_error=True)
@@ -73,6 +75,7 @@ _firma(hid.HidD_GetAttributes, c.c_ubyte, P, P)
 _firma(hid.HidD_GetPreparsedData, c.c_ubyte, P, P)
 _firma(hid.HidD_FreePreparsedData, c.c_ubyte, P)
 _firma(hid.HidP_GetCaps, w.LONG, P, P)
+_firma(hid.HidD_GetSerialNumberString, c.c_ubyte, P, P, w.ULONG)
 _firma(hid.HidD_GetFeature, c.c_ubyte, P, P, w.ULONG)
 
 
@@ -102,6 +105,30 @@ def rutas_hid():
     guid = GUID()
     hid.HidD_GetHidGuid(c.byref(guid))
     return [r.lower() for r in rutas(guid)]
+
+
+def serie_valida(texto):
+    """Número de serie en minúsculas, o vacío si no distingue a un control (algunas copias traen ceros)."""
+    s = re.sub("[:-]", "", texto).lower()
+    return s if re.fullmatch("[0-9a-f]{12}", s) and len(set(s)) > 1 else ""
+
+
+def serie(ruta):
+    """Número de serie del control: no cambia al emparejarlo otra vez. Vacío si no tiene uno útil."""
+    for intento in range(3):  # recién conectado puede tardar en responder
+        if intento:
+            time.sleep(0.1)
+        # Sin pedir lectura ni escritura: funciona aunque otro programa lo tenga en exclusiva.
+        h = k32.CreateFileW(ruta, 0, 3, None, 3, 0, None)
+        if h == INVALIDO:
+            continue
+        try:
+            buf = c.create_unicode_buffer(127)
+            if hid.HidD_GetSerialNumberString(h, buf, c.sizeof(buf)):
+                return serie_valida(buf.value)
+        finally:
+            k32.CloseHandle(h)
+    return ""
 
 
 def hay_cable():
